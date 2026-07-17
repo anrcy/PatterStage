@@ -42,6 +42,27 @@
       "description": "Triage, customer impact, and clear operator guidance",
       "personality": "friendly",
       "seedKey": "ch.prof.support"
+    },
+    {
+      "slug": "security",
+      "displayName": "Security",
+      "description": "Vulnerability assessment, secret-leak detection, and infrastructure hardening",
+      "personality": "technical",
+      "seedKey": "ch.prof.security"
+    },
+    {
+      "slug": "researcher",
+      "displayName": "Researcher",
+      "description": "Literature review, comparative analysis, and evidence synthesis",
+      "personality": "analytical",
+      "seedKey": "ch.prof.researcher"
+    },
+    {
+      "slug": "pm",
+      "displayName": "Orchestrator",
+      "description": "Goal decomposition, specialist assignment, and verification",
+      "personality": "friendly",
+      "seedKey": "ch.prof.pm"
     }
   ]
 }

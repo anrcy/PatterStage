@@ -253,17 +253,38 @@ ch_deploy_do_restart_body() {
   # TCP connect. The previous curl `/` check passed even when the
   # event loop was blocked (TCP accept succeeds in the kernel). See
   # 2026-06-01 outage for the diagnostic.
+  #
+  # MSYS/Windows note: when this script runs under MSYS bash, the Windows
+  # native curl.exe (and even the MSYS curl shim) can emit a trailing CR or
+  # a stray "000" on the same line as the real code (e.g. "200\r000"), so a
+  # naive `[ "$code" = "200" ]` test never matches. Strip to the first
+  # 3-digit numeric token before comparing. Prefer curl.exe; fall back to
+  # curl. Also retry against localhost to dodge loopback resolution quirks.
+  local CH_CURL_BIN="curl.exe"
+  command -v curl.exe >/dev/null 2>&1 || CH_CURL_BIN="curl"
   local i ready=0 status_code
   for i in $(seq 1 20); do
-    status_code=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 2 --max-time 5 "http://127.0.0.1:${deploy_port}/api/status" 2>/dev/null || echo "000")
+    status_code=$("$CH_CURL_BIN" -s -o /dev/null -w "%{http_code}" \
+      --connect-timeout 2 --max-time 5 \
+      "http://127.0.0.1:${deploy_port}/api/status" 2>/dev/null || echo "000")
+    # Normalise: keep only the first run of digits (drops trailing CR/000 noise).
+    status_code=$(printf '%s' "$status_code" | tr -cd '0-9' | head -c 3)
     if [ "$status_code" = "200" ]; then
       ch_deploy_log_restart "Server is ready on http://127.0.0.1:${deploy_port} (HTTP $status_code)"
       ready=1
       break
     fi
-    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-      ch_deploy_log_restart "ERROR: next-server died during startup — see $CH_RUNTIME_LOG"
-      return 1
+    if [ "$status_code" = "000" ]; then
+      # Retry against localhost in case 127.0.0.1 resolution is the issue.
+      status_code=$("$CH_CURL_BIN" -s -o /dev/null -w "%{http_code}" \
+        --connect-timeout 2 --max-time 5 \
+        "http://localhost:${deploy_port}/api/status" 2>/dev/null || echo "000")
+      status_code=$(printf '%s' "$status_code" | tr -cd '0-9' | head -c 3)
+      if [ "$status_code" = "200" ]; then
+        ch_deploy_log_restart "Server is ready on http://localhost:${deploy_port} (HTTP $status_code)"
+        ready=1
+        break
+      fi
     fi
     sleep 1
   done
